@@ -1,0 +1,17 @@
+# Nunca subir claves, certificados, datos ni contraseñas reales
+*.key
+*.pem
+*.crt
+*.csr
+*.srl
+*.p12
+*.pfx
+*.zip
+.env
+db/
+sk/
+secrets/
+config/
+files/
+upload/
+backup_*.sql

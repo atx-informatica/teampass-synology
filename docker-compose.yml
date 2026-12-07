@@ -1,0 +1,71 @@
+# TeamPass en Synology (Container Manager) - solo red interna
+# Acceso por HTTPS a través del proxy inverso de DSM (ver README.md).
+#
+# Antes de crear el proyecto:
+#  - Cambia CAMBIA_USER_LARGA (en los DOS sitios, la misma) y CAMBIA_ROOT_LARGA (otra distinta).
+#    Solo letras y números (como mucho - o _), unos 32 caracteres. Sin $ & < > " ' \
+#  - Cambia TEAMPASS_URL por el nombre interno que vayas a usar.
+#  - Si tu carpeta docker no está en volume1, cambia las rutas.
+
+services:
+  teampass:
+    image: teampass/teampass:latest
+    container_name: teampass-app
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: teampass
+      DB_USER: teampass
+      DB_PASSWORD: "CAMBIA_USER_LARGA"
+      DB_PREFIX: teampass_
+      TEAMPASS_URL: "https://teampass.empresa.lan:8443"
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_MAX_FILESIZE: 100M
+      PHP_POST_MAX_SIZE: 100M
+      PHP_MAX_EXECUTION_TIME: 120
+    volumes:
+      - /volume1/docker/teampass/sk:/var/www/html/storage/sk
+      - /volume1/docker/teampass/files:/var/www/html/storage/files
+      - /volume1/docker/teampass/upload:/var/www/html/storage/upload
+      - /volume1/docker/teampass/config:/var/www/html/storage/config
+      - /volume1/docker/teampass/secrets:/var/www/html/secrets
+    ports:
+      - "127.0.0.1:8095:80"   # solo accesible desde la propia NAS (proxy inverso)
+    networks:
+      - teampass
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.4
+    container_name: teampass-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: "CAMBIA_ROOT_LARGA"
+      MARIADB_DATABASE: teampass
+      MARIADB_USER: teampass
+      MARIADB_PASSWORD: "CAMBIA_USER_LARGA"
+      MARIADB_AUTO_UPGRADE: "1"
+      MARIADB_INITDB_SKIP_TZINFO: "1"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_allowed_packet=64M
+      - --innodb_buffer_pool_size=256M
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+    volumes:
+      - /volume1/docker/teampass/db:/var/lib/mysql
+    networks:
+      - teampass
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s
+
+networks:
+  teampass:
+    driver: bridge
